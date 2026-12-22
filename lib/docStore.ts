@@ -8,15 +8,24 @@ export interface InvoiceItem {
   total: number;
 }
 
+export interface CompanySettings {
+  name: string;
+  address: string;
+  phone: string;
+  email: string;
+}
+
 export interface DocumentData {
   id: string;
   type: DocType;
   createdAt: number;
   updatedAt: number;
-  
+
   docNumber: string;
   date: string;
-  
+
+  senderProfile?: CompanySettings;
+
   // For Faktur
   customerName?: string;
   customerAddress?: string;
@@ -36,83 +45,46 @@ export interface DocumentData {
   paymentFor?: string;
   amountNumber?: number;
   amountText?: string;
+
+  // Shared Print specific
   signatureName?: string;
   signatureLocation?: string;
   signatureImage?: string;
   stampImage?: string;
 }
 
-export interface CompanySettings {
-  name: string;
-  address: string;
-  phone: string;
-  email: string;
-  logoUrl?: string;
-}
-
-const STORAGE_KEY = 'quicknota_docs';
-const SETTINGS_KEY = 'quicknota_settings';
-
-export const getDocs = (): DocumentData[] => {
-  if (typeof window === 'undefined') return [];
-  const data = localStorage.getItem(STORAGE_KEY);
-  return data ? JSON.parse(data) : [];
-};
-
-export const getDoc = (id: string): DocumentData | undefined => {
-  const docs = getDocs();
-  return docs.find(d => d.id === id);
-};
-
-export const saveDoc = (doc: DocumentData): void => {
-  const docs = getDocs();
-  const existingIndex = docs.findIndex(d => d.id === doc.id);
-  
-  if (existingIndex >= 0) {
-    doc.updatedAt = Date.now();
-    docs[existingIndex] = doc;
-  } else {
-    doc.createdAt = Date.now();
-    doc.updatedAt = Date.now();
-    docs.push(doc);
-  }
-  
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(docs));
-};
-
-export const deleteDoc = (id: string): void => {
-  const docs = getDocs();
-  const filtered = docs.filter(d => d.id !== id);
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(filtered));
-};
-
-export const getSettings = (): CompanySettings => {
-  if (typeof window === 'undefined') {
-    return { name: 'Perusahaan Anda', address: 'Jl. Contoh Alamat No. 123', phone: '08123456789', email: 'info@perusahaan.com' };
-  }
-  const data = localStorage.getItem(SETTINGS_KEY);
-  return data ? JSON.parse(data) : { name: 'Perusahaan Anda', address: 'Jl. Contoh Alamat No. 123\nKota, Negara 12345', phone: '', email: 'info@perusahaan.com' };
-};
-
-export const saveSettings = (settings: CompanySettings): void => {
-  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+export const DEFAULT_COMPANY_SETTINGS: CompanySettings = {
+  name: 'Perusahaan Anda',
+  address: 'Jl. Contoh Alamat No. 123\nJakarta, Indonesia',
+  phone: '',
+  email: 'info@perusahaan.com',
 };
 
 export const formatCurrency = (amount: number): string => {
+  const safe = Number.isFinite(amount) ? amount : 0;
   return new Intl.NumberFormat('id-ID', {
     style: 'currency',
     currency: 'IDR',
     minimumFractionDigits: 0,
-    maximumFractionDigits: 0
-  }).format(amount);
+    maximumFractionDigits: 0,
+  }).format(safe);
 };
 
-export const formatDate = (dateStr: string): string => {
-  if (!dateStr) return '';
-  const date = new Date(dateStr);
+export const formatDate = (dateStr?: string | null): string => {
+  if (!dateStr) return '-';
+  // Parse YYYY-MM-DD in local time to prevent UTC day shift
+  const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr.trim());
+  const date = isoMatch
+    ? new Date(Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3]))
+    : new Date(dateStr);
+
+  if (Number.isNaN(date.getTime())) {
+    return dateStr;
+  }
+
   return new Intl.DateTimeFormat('id-ID', {
     day: 'numeric',
     month: 'long',
-    year: 'numeric'
+    year: 'numeric',
   }).format(date);
 };

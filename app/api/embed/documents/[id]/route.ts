@@ -1,38 +1,59 @@
-import { db } from "@/lib/db";
-import { documents } from "@/lib/db/schema";
-import { eq } from "drizzle-orm";
-import { NextRequest, NextResponse } from "next/server";
+import { db } from '@/lib/db';
+import { documents } from '@/lib/db/schema';
+import { verifyEmbedDocToken } from '@/lib/embedToken';
+import { eq } from 'drizzle-orm';
+import { NextRequest, NextResponse } from 'next/server';
 
-const EMBED_USER_ID = "embed-public";
+const EMBED_USER_ID = 'embed-public';
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type',
 };
 
 export async function OPTIONS() {
-  return NextResponse.json({}, { headers: corsHeaders });
+  return new NextResponse(null, { status: 204, headers: corsHeaders });
 }
 
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const { id } = await params;
 
+    if (!id || !UUID_REGEX.test(id)) {
+      return NextResponse.json(
+        { success: false, error: 'Dokumen tidak ditemukan' },
+        { status: 404, headers: corsHeaders }
+      );
+    }
+
     const docs = await db
       .select()
       .from(documents)
-      .where(eq(documents.id, id));
+      .where(eq(documents.id, id))
+      .limit(1);
 
     const doc = docs[0];
-
-    // Only return embed documents (safety check)
-    if (!doc || doc.userId !== EMBED_USER_ID) {
+    if (!doc) {
       return NextResponse.json(
-        { success: false, error: "Dokumen tidak ditemukan" },
+        { success: false, error: 'Dokumen tidak ditemukan' },
+        { status: 404, headers: corsHeaders }
+      );
+    }
+
+    // Only allow public embed docs OR requests carrying a valid document editToken for this doc
+    const token = request.nextUrl.searchParams.get('token');
+    const isAuthorized =
+      doc.userId === EMBED_USER_ID ||
+      (token ? verifyEmbedDocToken(doc.id, doc.userId, token) : false);
+
+    if (!isAuthorized) {
+      return NextResponse.json(
+        { success: false, error: 'Dokumen tidak ditemukan' },
         { status: 404, headers: corsHeaders }
       );
     }
@@ -47,6 +68,7 @@ export async function GET(
           updatedAt: doc.updatedAt,
           docNumber: doc.docNumber,
           date: doc.date,
+          senderProfile: doc.senderProfile,
           customerName: doc.customerName,
           customerAddress: doc.customerAddress,
           customerPhone: doc.customerPhone,
@@ -72,9 +94,9 @@ export async function GET(
       { headers: corsHeaders }
     );
   } catch (error) {
-    console.error("Embed API GET Error:", error);
+    console.error('Embed API GET Error:', error);
     return NextResponse.json(
-      { success: false, error: "Gagal mengambil dokumen" },
+      { success: false, error: 'Gagal mengambil dokumen' },
       { status: 500, headers: corsHeaders }
     );
   }
