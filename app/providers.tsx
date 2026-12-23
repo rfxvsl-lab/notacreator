@@ -1,15 +1,12 @@
 'use client';
 
 import { SessionProvider } from 'next-auth/react';
-import { ChakraProvider } from '@chakra-ui/react';
-import theme from '../theme';
+import { ToastProvider } from '@/components/ToastProvider';
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <SessionProvider>
-      <ChakraProvider theme={theme}>
-        {children}
-      </ChakraProvider>
+      <ToastProvider>{children}</ToastProvider>
     </SessionProvider>
   );
 }

@@ -3,9 +3,9 @@ import {
   text,
   integer,
   primaryKey,
-  real
-} from "drizzle-orm/sqlite-core"
-import type { AdapterAccountType } from "next-auth/adapters"
+  real,
+} from "drizzle-orm/sqlite-core";
+import type { AdapterAccountType } from "next-auth/adapters";
 
 export const users = sqliteTable("user", {
   id: text("id")
@@ -15,7 +15,7 @@ export const users = sqliteTable("user", {
   email: text("email").unique(),
   emailVerified: integer("emailVerified", { mode: "timestamp_ms" }),
   image: text("image"),
-})
+});
 
 export const accounts = sqliteTable(
   "account",
@@ -35,9 +35,9 @@ export const accounts = sqliteTable(
     session_state: text("session_state"),
   },
   (account) => [
-    primaryKey({ columns: [account.provider, account.providerAccountId] })
+    primaryKey({ columns: [account.provider, account.providerAccountId] }),
   ]
-)
+);
 
 export const sessions = sqliteTable("session", {
   sessionToken: text("sessionToken").primaryKey(),
@@ -45,7 +45,7 @@ export const sessions = sqliteTable("session", {
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
   expires: integer("expires", { mode: "timestamp_ms" }).notNull(),
-})
+});
 
 export const verificationTokens = sqliteTable(
   "verificationToken",
@@ -55,7 +55,7 @@ export const verificationTokens = sqliteTable(
     expires: integer("expires", { mode: "timestamp_ms" }).notNull(),
   },
   (vt) => [primaryKey({ columns: [vt.identifier, vt.token] })]
-)
+);
 
 // App specific tables
 export const companySettings = sqliteTable("company_settings", {
@@ -66,7 +66,7 @@ export const companySettings = sqliteTable("company_settings", {
   address: text("address").notNull(),
   phone: text("phone").notNull(),
   email: text("email").notNull(),
-})
+});
 
 export const documents = sqliteTable("documents", {
   id: text("id").primaryKey(),
@@ -78,13 +78,16 @@ export const documents = sqliteTable("documents", {
   updatedAt: integer("updatedAt").notNull(),
   docNumber: text("docNumber").notNull(),
   date: text("date").notNull(),
-  
+
+  // Structured sender company snapshot (used for embed / historical accuracy)
+  senderProfile: text("senderProfile", { mode: "json" }),
+
   // Faktur specific
   customerName: text("customerName"),
   customerAddress: text("customerAddress"),
   customerPhone: text("customerPhone"),
   customerEmail: text("customerEmail"),
-  items: text("items", { mode: "json" }), // stores JSON string of items array
+  items: text("items", { mode: "json" }),
   subtotal: real("subtotal"),
   discount: real("discount"),
   tax: real("tax"),
@@ -92,16 +95,16 @@ export const documents = sqliteTable("documents", {
   isDpBilling: integer("isDpBilling", { mode: "boolean" }),
   totalAmount: real("totalAmount"),
   notes: text("notes"),
-  
+
   // Kwitansi specific
   receivedFrom: text("receivedFrom"),
   paymentFor: text("paymentFor"),
   amountNumber: real("amountNumber"),
   amountText: text("amountText"),
-  
+
   // Shared Print specific
   signatureName: text("signatureName"),
   signatureLocation: text("signatureLocation"),
-  signatureImage: text("signatureImage"), // stores base64 string
-  stampImage: text("stampImage"), // stores base64 string
-})
+  signatureImage: text("signatureImage"),
+  stampImage: text("stampImage"),
+});
